@@ -106,9 +106,20 @@ const RED_PANDA_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="140" heigh
 <ellipse cx="9" cy="49" rx="3.6" ry="2.8" fill="#1a0a05"/>
 <path d="M11 55 Q15 57 19 55" stroke="#3a1a0f" stroke-width="1.5" fill="none" stroke-linecap="round"/>
 </svg>`;
-const redPandaImg = new Image();
-redPandaImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(RED_PANDA_SVG);
-const BODY_IMG = { 'Red Panda': redPandaImg };
+// Apple's 🐧 is only head and shoulders, so the penguin is drawn here too.
+const PENGUIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="120" viewBox="0 0 100 120">
+<ellipse cx="38" cy="113" rx="11" ry="5" fill="#f29a2e"/><ellipse cx="60" cy="114" rx="11" ry="5" fill="#e88a1f"/>
+<ellipse cx="80" cy="70" rx="9" ry="24" fill="#1c2230" transform="rotate(18 80 70)"/>
+<ellipse cx="52" cy="72" rx="33" ry="40" fill="#232a3a"/>
+<ellipse cx="44" cy="78" rx="23" ry="32" fill="#f7f4ee"/>
+<circle cx="46" cy="34" r="25" fill="#232a3a"/>
+<ellipse cx="36" cy="40" rx="14" ry="12" fill="#f7f4ee"/>
+<circle cx="33" cy="32" r="4" fill="#0d0f15"/><circle cx="31.8" cy="30.8" r="1.3" fill="#fff"/>
+<path d="M23 37 L8 41 L23 45 Z" fill="#f29a2e"/>
+<circle cx="31" cy="45" r="3.5" fill="#ff9fb0" opacity=".55"/>
+</svg>`;
+const svgImage = svg => { const img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); return img; };
+const BODY_IMG = { 'Red Panda': svgImage(RED_PANDA_SVG), 'Penguin': svgImage(PENGUIN_SVG) };
 const spriteOf = a => BODY_IMG[a.name] || BODY_EMOJI[a.name] || a.emoji;
 
 // Draw a sprite (an emoji or an image) h tall with its feet at the origin.
