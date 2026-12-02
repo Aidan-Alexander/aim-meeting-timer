@@ -26,7 +26,7 @@ const LINES = {
     ],
     'Red Panda': [
         'Red pandas had the name "panda" first. The giant one borrowed it.',
-        'I\'m not a raccoon. The emoji is a raccoon. We\'ve all had to accept it.',
+        'I\'m not a raccoon. The wheel uses a raccoon. Someone had to draw me by hand.',
         'I wrap my tail around myself to sleep. Built-in blanket.',
     ],
     'Duck': [
@@ -81,6 +81,50 @@ const NPC_SETUP = {
     'Nematode':  { x: 1300, y: 1550, mode: 'dart', h: 40 },
 };
 const SPARE_SPOTS = [[1700, 1500], [1100, 1450], [2100, 1300], [1600, 1250]];
+
+/* ---------------------------------------------------------------- sprites */
+
+// In the game everyone is a whole animal, not just a face. The wheel's 🐰 🐱 🐶
+// are faces, so the game swaps in the full-body emoji. There's no red panda
+// emoji at all (the wheel's 🦝 is a raccoon's head), so the red panda is drawn
+// here as a little SVG. Every sprite faces left, like Apple's animal emoji.
+const BODY_EMOJI = { 'Rabbit': '🐇', 'Cat': '🐈', 'Dog': '🐕' };
+const RED_PANDA_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="140" height="110" viewBox="0 0 140 110">
+<path d="M98 64 C118 64 128 52 130 34 C131 24 126 16 120 14" fill="none" stroke="#a8431a" stroke-width="17" stroke-linecap="round"/>
+<path d="M98 64 C118 64 128 52 130 34 C131 24 126 16 120 14" fill="none" stroke="#e9a46a" stroke-width="15" stroke-dasharray="7 9" stroke-dashoffset="2"/>
+<g fill="#2b140c"><rect x="34" y="68" width="11" height="38" rx="5.5"/><rect x="50" y="70" width="11" height="36" rx="5.5"/><rect x="86" y="68" width="11" height="38" rx="5.5"/><rect x="99" y="66" width="11" height="40" rx="5.5"/></g>
+<ellipse cx="72" cy="62" rx="40" ry="21" fill="#c5531c"/>
+<ellipse cx="70" cy="75" rx="33" ry="9" fill="#3a1a0f"/>
+<ellipse cx="78" cy="52" rx="26" ry="8" fill="#d96a2c" opacity=".6"/>
+<ellipse cx="19" cy="26" rx="8" ry="9" fill="#fff4e6"/><ellipse cx="19" cy="27.5" rx="5" ry="6" fill="#3a1a0f"/>
+<ellipse cx="43" cy="24" rx="8" ry="9" fill="#fff4e6"/><ellipse cx="43" cy="25.5" rx="5" ry="6" fill="#3a1a0f"/>
+<circle cx="31" cy="44" r="20" fill="#c5531c"/>
+<ellipse cx="19" cy="52" rx="12" ry="9" fill="#fff4e6"/>
+<ellipse cx="25" cy="36" rx="5.5" ry="3.6" fill="#fff4e6"/>
+<path d="M24 46 C26 52 28 56 33 59" stroke="#7a2a0e" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+<circle cx="24" cy="44" r="3.2" fill="#1a0a05"/><circle cx="23" cy="43" r="1" fill="#fff"/>
+<ellipse cx="9" cy="49" rx="3.6" ry="2.8" fill="#1a0a05"/>
+<path d="M11 55 Q15 57 19 55" stroke="#3a1a0f" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+</svg>`;
+const redPandaImg = new Image();
+redPandaImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(RED_PANDA_SVG);
+const BODY_IMG = { 'Red Panda': redPandaImg };
+const spriteOf = a => BODY_IMG[a.name] || BODY_EMOJI[a.name] || a.emoji;
+
+// Draw a sprite (an emoji or an image) h tall with its feet at the origin.
+// Emoji are drawn with an opaque fill: browsers apply the fill colour's alpha
+// to colour emoji, which is how the first version went see-through.
+function paintSprite(ctx, sprite, h) {
+    ctx.globalAlpha = 1;
+    if (typeof sprite === 'string') {
+        ctx.fillStyle = '#000'; ctx.font = `${Math.round(h)}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText(sprite, 0, 0);
+    } else if (sprite.complete && sprite.naturalWidth) {
+        const s = Math.min(h * 1.05 / sprite.naturalWidth, h * .9 / sprite.naturalHeight);
+        const iw = sprite.naturalWidth * s, ih = sprite.naturalHeight * s;
+        ctx.drawImage(sprite, -iw / 2, -ih + h * .04, iw, ih);
+    }
+}
 
 /* ---------------------------------------------------------------------- dom */
 
@@ -197,7 +241,7 @@ const shoot = { on: false, next: 4 };
 
 /* ------------------------------------------------------------------ actors */
 
-const hero = { x: 1430, y: 1345, dir: 'front', walk: 0, moving: false, emoji: '', name: '', h: 64 };
+const hero = { x: 1430, y: 1345, dir: 'front', face: 'left', walk: 0, moving: false, sprite: '', name: '', h: 64 };
 let npcs = [];
 const keys = {};
 const state = { inZone: false };
@@ -210,7 +254,7 @@ function makeNpcs(list) {
     let spare = 0;
     return list.map(a => {
         const s = NPC_SETUP[a.name] || { x: SPARE_SPOTS[spare % SPARE_SPOTS.length][0], y: SPARE_SPOTS[spare++ % SPARE_SPOTS.length][1], mode: 'walk', h: 56, speed: 60 };
-        return { name: a.name, emoji: a.emoji, x: s.x, y: s.y, mode: s.mode, h: s.h, speed: s.speed || 60, lines: LINES[a.name] || DEFAULT_LINES,
+        return { name: a.name, sprite: spriteOf(a), x: s.x, y: s.y, mode: s.mode, h: s.h, speed: s.speed || 60, lines: LINES[a.name] || DEFAULT_LINES,
             t: Math.random() * 3, dir: Math.random() < .5 ? -1 : 1, hop: 0, vx: 0, vy: 0, tx: s.x, ty: s.y, home: { x: s.x, y: s.y }, said: false };
     });
 }
@@ -343,13 +387,9 @@ function drawLily(lx, ly, t) {
     cx.restore();
     if ((lx + ly) % 3 === 0) { cx.fillStyle = '#ffb3c7'; cx.beginPath(); cx.arc(x - 6, ly - 6, 4, 0, 7); cx.fill(); cx.fillStyle = '#fff3b0'; cx.beginPath(); cx.arc(x - 6, ly - 6, 1.6, 0, 7); cx.fill(); }
 }
-// emoji characters are drawn with an opaque fill: browsers apply the fill
-// colour's alpha to colour emoji, which is how the first version went see-through
-function drawEmoji(emoji, x, y, h, flip) {
+function drawEmoji(sprite, x, y, h, flip) {
     cx.save(); cx.translate(x, y); if (flip) cx.scale(-1, 1);
-    cx.globalAlpha = 1; cx.fillStyle = '#000';
-    cx.font = `${Math.round(h)}px sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic';
-    cx.fillText(emoji, 0, 0);
+    paintSprite(cx, sprite, h);
     cx.restore();
 }
 
@@ -391,14 +431,14 @@ function draw(t) {
         const walking = n.mode === 'walk' && Math.hypot(n.tx - n.x, n.ty - n.y) > 8;
         const bob = n.mode === 'swim' ? Math.sin(t * 3 + n.t) * 2 : walking ? Math.abs(Math.sin(t * 8 + n.home.x)) * 3 : Math.sin(t * 2 + n.home.y) * 1.2;
         if (n.mode !== 'swim') { cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(n.x, n.y + 2, n.h * .3, 6, 0, 0, 7); cx.fill(); }
-        drawEmoji(n.emoji, n.x, n.y - hop + bob + (n.mode === 'swim' ? n.h * .2 : 0), n.h, n.dir > 0);
+        drawEmoji(n.sprite, n.x, n.y - hop + bob + (n.mode === 'swim' ? n.h * .2 : 0), n.h, n.dir > 0);
         if (n.mode === 'swim') { cx.fillStyle = '#17324d'; cx.beginPath(); cx.ellipse(n.x, n.y - 2, n.h * .5, 8, 0, 0, 7); cx.fill(); cx.strokeStyle = '#9fb2c866'; cx.lineWidth = 1.2; cx.beginPath(); cx.ellipse(n.x, n.y - 2, n.h * .6 + Math.sin(t * 3) * 3, 10, 0, 0, 7); cx.stroke(); }
     } }); }
     items.push({ y: hero.y, draw: () => {
         const bob = hero.moving ? Math.abs(Math.sin(hero.walk)) * 6 : Math.sin(t * 2) * 1.5;
         const tilt = hero.moving ? Math.sin(hero.walk) * .05 : 0;
         cx.fillStyle = 'rgba(0,0,0,.45)'; cx.beginPath(); cx.ellipse(hero.x, hero.y + 2, hero.h * .32, 7, 0, 0, 7); cx.fill();
-        cx.save(); cx.translate(hero.x, hero.y - bob); cx.rotate(tilt); drawEmoji(hero.emoji, 0, 0, hero.h, hero.dir === 'right'); cx.restore();
+        cx.save(); cx.translate(hero.x, hero.y - bob); cx.rotate(tilt); drawEmoji(hero.sprite, 0, 0, hero.h, hero.face === 'right'); cx.restore();
     } });
     items.sort((a, b) => a.y - b.y).forEach(i => i.draw());
     // the Main Stage marker
@@ -424,6 +464,7 @@ function tick(ts) {
     if (hero.moving) {
         const l = Math.hypot(vx, vy); vx /= l; vy /= l;
         if (Math.abs(vx) > Math.abs(vy)) hero.dir = vx < 0 ? 'left' : 'right'; else hero.dir = vy < 0 ? 'back' : 'front';
+        if (vx) hero.face = vx < 0 ? 'left' : 'right';   // keep facing the last way you walked sideways
         const nx = hero.x + vx * SPEED * dt, ny = hero.y + vy * SPEED * dt;
         if (!blocked(nx, hero.y)) hero.x = nx; if (!blocked(hero.x, ny)) hero.y = ny;
         hero.walk += dt * 11; stepT += dt; if (stepT > .26) { stepT = 0; step(); }
@@ -479,7 +520,7 @@ closeBtn.addEventListener('click', () => stop());
 function start(animal, all) {
     stop();
     heroAnimal = animal; others = all.filter(a => a !== animal);
-    hero.emoji = animal.emoji; hero.name = animal.name; hero.x = 1430; hero.y = 1345; hero.dir = 'front'; hero.walk = 0; hero.moving = false;
+    hero.sprite = spriteOf(animal); hero.name = animal.name; hero.x = 1430; hero.y = 1345; hero.dir = 'front'; hero.face = 'left'; hero.walk = 0; hero.moving = false;
     npcs = makeNpcs(others);
     state.inZone = false; sign.said = false; bubbleAnchor = null; bubbleEl.classList.remove('show');
     for (const k in keys) keys[k] = false;
@@ -665,7 +706,7 @@ function stageFrame(t, dt){
   if(seq.on){ for(let i=0;i<(drop?8:3);i++){ x.strokeStyle=i%2?"#35f0ff":"#ff2fa0"; x.globalAlpha=.35+beat*.5; x.lineWidth=1.2; x.beginPath(); x.moveTo(w*.5,h*.28); x.lineTo(w*(.5+Math.sin(t*1.7+i*.8)*.6),h*(1.1)); x.stroke(); } x.globalAlpha=1; }
   // stage platform + booth + the DJ (the animal the wheel picked)
   x.fillStyle="#1a1230"; x.fillRect(0,h*.42,w,h*.08); x.fillStyle="#2b1f4a"; x.fillRect(w*.36,h*.3,w*.28,h*.14); x.fillStyle="#35f0ff"; x.globalAlpha=.6+beat*.4; x.fillRect(w*.38,h*.36,w*.24,3); x.globalAlpha=1;
-  if(heroAnimal){ const bob=seq.on?Math.abs(Math.sin(t*(bpm/60*Math.PI)))*6:0; x.globalAlpha=1; x.fillStyle="#000"; x.font=`${Math.round(h*.2)}px sans-serif`; x.textAlign="center"; x.textBaseline="alphabetic"; x.fillText(heroAnimal.emoji,w*.5,h*.31-bob); }
+  if(heroAnimal){ const bob=seq.on?Math.abs(Math.sin(t*(bpm/60*Math.PI)))*6:0; x.save(); x.translate(w*.5,h*.31-bob); paintSprite(x,spriteOf(heroAnimal),Math.round(h*.2)); x.restore(); }
   // speakers
   for(const sx of [w*.04,w*.11,w*.82,w*.89]){ x.fillStyle="#111"; x.fillRect(sx,h*.14,w*.06,h*.34); x.strokeStyle="#2a2a2a"; x.lineWidth=1; x.strokeRect(sx,h*.14,w*.06,h*.34); for(const [yy,rr] of [[.21,.014],[.31,.02],[.42,.022]]){ x.fillStyle="#2b2b2b"; x.beginPath(); x.arc(sx+w*.03,h*yy,w*rr*(1+beat*.18),0,7); x.fill(); x.fillStyle="#444"; x.beginPath(); x.arc(sx+w*.03,h*yy,w*rr*.35,0,7); x.fill(); } x.fillStyle=seq.on?`rgba(53,240,255,${.5+beat*.5})`:"#223"; x.fillRect(sx+w*.005,h*.16,w*.05,2); }
   for(const bx of [w*.2,w*.3,w*.62,w*.72]){ x.fillStyle="#0e0e14"; x.fillRect(bx,h*.44,w*.08,h*.07); x.fillStyle="#262630"; x.beginPath(); x.arc(bx+w*.04,h*.475,h*.024*(1+beat*.25),0,7); x.fill(); }
@@ -673,7 +714,7 @@ function stageFrame(t, dt){
   // crowd in three rows: everyone else from the wheel
   const rows=[[h*.62,.09],[h*.76,.11],[h*.92,.13]];
   const n=Math.max(1,Math.ceil(others.length/3));
-  others.forEach((a,i)=>{ const r=rows[i%3]; const col=Math.floor(i/3); const cx2=w*(.1+(col+.5+(i%3)*.33)/n*.8)+Math.sin(t*.5+i)*6; const jump=seq.on?Math.max(0,Math.sin(t*(bpm/60)*Math.PI*2+i))*(drop?26:build?14:9)*(.4+beat):Math.sin(t*2+i)*2; x.save(); x.translate(cx2,r[0]-jump); if(i%2) x.scale(-1,1); x.globalAlpha=1; x.fillStyle="#000"; x.font=`${Math.round(h*r[1]*1.4)}px sans-serif`; x.textAlign="center"; x.textBaseline="alphabetic"; x.fillText(a.emoji,0,0); x.restore(); });
+  others.forEach((a,i)=>{ const r=rows[i%3]; const col=Math.floor(i/3); const cx2=w*(.1+(col+.5+(i%3)*.33)/n*.8)+Math.sin(t*.5+i)*6; const jump=seq.on?Math.max(0,Math.sin(t*(bpm/60)*Math.PI*2+i))*(drop?26:build?14:9)*(.4+beat):Math.sin(t*2+i)*2; x.save(); x.translate(cx2,r[0]-jump); if(i%2) x.scale(-1,1); paintSprite(x,spriteOf(a),Math.round(h*r[1]*1.4)); x.restore(); });
   // confetti
   if(drop&&Math.random()<.6) confetti.push({x:Math.random()*w,y:-10,vy:60+Math.random()*120,vx:(Math.random()-.5)*40,c:["#ff2fa0","#35f0ff","#f2c75c","#c9ffb0","#fff"][Math.random()*5|0],r:Math.random()*6.28});
   for(const p of confetti){ p.y+=p.vy*dt; p.x+=p.vx*dt; p.r+=dt*4; x.save(); x.translate(p.x,p.y); x.rotate(p.r); x.fillStyle=p.c; x.fillRect(-4,-2,8,4); x.restore(); }
